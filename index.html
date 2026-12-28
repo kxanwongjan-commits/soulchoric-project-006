@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#080f20">
   <title>CAM 22 • Personnel Files</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,7 +14,7 @@
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="top-record"><span>CAM 22 • PERSONNEL FILES</span><span class="live-status">● REC 2026-12-28</span></div>
+  <div class="top-record"><span id="site-header-label">CAM 22 • PERSONNEL FILES</span><span class="live-status">● REC 2026-12-28</span></div>
   <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
 
   <section id="login-screen" class="login-card">
@@ -48,6 +48,7 @@
         <button class="nav-btn" data-tab="handbook">ร้านขายยา</button>
         <button class="nav-btn" data-tab="rules">กฎระเบียบ</button>
         <button class="nav-btn" data-tab="admin" id="admin-nav" hidden>บัญชีสมาชิกทั้งหมด</button>
+        <button class="nav-btn" data-tab="site-settings" id="site-settings-nav" hidden>ปรับแต่งเว็บ</button>
       </div>
     </nav>
     <main>
@@ -111,6 +112,23 @@
           <p>2. ผู้ดูแลระบบเท่านั้นที่แก้ไขแฟ้มประวัติ สถานะ HP/Sanity และรายการเงินได้</p>
           <p>3. การตรวจสิทธิ์เกิดที่ฐานข้อมูล ไม่อิงเพียงเมนูบนหน้าเว็บ</p>
         </div>
+      </section>
+      <section id="site-settings" class="section">
+        <h1 class="page-title">ปรับแต่งเว็บ</h1>
+        <p class="subtitle">เปลี่ยนชื่อเว็บและสี แล้วบันทึกให้ผู้เข้าชมทุกคนเห็น</p>
+        <form id="site-settings-form" class="admin-panel settings-panel">
+          <label for="setting-site-title">ชื่อเว็บไซต์</label>
+          <input id="setting-site-title" type="text" maxlength="80" required>
+          <label for="setting-header-label">ข้อความหัวเว็บ</label>
+          <input id="setting-header-label" type="text" maxlength="80" required>
+          <div class="settings-colors">
+            <label for="setting-bg">สีพื้นหลังเว็บ<input id="setting-bg" type="color"></label>
+            <label for="setting-nav">สีแถบเมนู<input id="setting-nav" type="color"></label>
+            <label for="setting-paper">สีกระดาษ/แฟ้ม<input id="setting-paper" type="color"></label>
+            <label for="setting-accent">สีเน้น/แถบ HP<input id="setting-accent" type="color"></label>
+          </div>
+          <button class="btn" type="submit">บันทึกการปรับแต่ง</button>
+        </form>
       </section>
     </main>
   </div>

@@ -26,6 +26,10 @@ where lower(email) = lower('owner@example.com');
 
 Do not make `role` editable in the client or expose the Supabase service key. User profiles and item history are protected by RLS; only an admin can call `admin_add_inventory_item`.
 
+## Admin website customization
+
+After running the schema above and setting the Supabase client config, sign in with an admin account and open **ปรับแต่งเว็บ**. Change the site title, header text, background, menu, paper, or accent colors, then save. Settings are stored in the shared `site_settings` table, readable by visitors and writable only through the admin-checked `admin_save_site_settings` database function. A static demo without Supabase saves its preview settings only in that browser.
+
 ## 2. Publish on GitHub Pages
 
 1. In this repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source.

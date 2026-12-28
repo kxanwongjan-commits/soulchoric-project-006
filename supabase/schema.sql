@@ -40,6 +40,20 @@ create table if not exists public.activity_logs (
   detail text not null
 );
 
+create table if not exists public.site_settings (
+  id integer primary key check (id = 1),
+  site_title text not null default 'CAM 22 • Personnel Files',
+  header_label text not null default 'CAM 22 • PERSONNEL FILES',
+  color_bg text not null default '#071126' check (color_bg ~ '^#[0-9A-Fa-f]{6}$'),
+  color_nav text not null default '#080f20' check (color_nav ~ '^#[0-9A-Fa-f]{6}$'),
+  color_paper text not null default '#eee7cf' check (color_paper ~ '^#[0-9A-Fa-f]{6}$'),
+  color_accent text not null default '#a63022' check (color_accent ~ '^#[0-9A-Fa-f]{6}$'),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.site_settings (id) values (1)
+on conflict (id) do nothing;
+
 create index if not exists inventory_user_id_idx on public.inventory(user_id);
 create index if not exists activity_logs_user_created_idx on public.activity_logs(user_id, created_at desc);
 
@@ -194,9 +208,50 @@ begin
 end;
 $$;
 
+create or replace function public.admin_save_site_settings(
+  p_site_title text,
+  p_header_label text,
+  p_color_bg text,
+  p_color_nav text,
+  p_color_paper text,
+  p_color_accent text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null or not public.is_admin() then
+    raise exception 'Admin access required' using errcode = '42501';
+  end if;
+  if length(trim(p_site_title)) not between 1 and 80
+    or length(trim(p_header_label)) not between 1 and 80 then
+    raise exception 'Site title and header must be between 1 and 80 characters';
+  end if;
+  if p_color_bg !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_nav !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_paper !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_accent !~ '^#[0-9A-Fa-f]{6}$' then
+    raise exception 'Colors must be six-digit hexadecimal values';
+  end if;
+
+  update public.site_settings
+  set site_title = trim(p_site_title),
+      header_label = trim(p_header_label),
+      color_bg = p_color_bg,
+      color_nav = p_color_nav,
+      color_paper = p_color_paper,
+      color_accent = p_color_accent,
+      updated_at = now()
+  where id = 1;
+end;
+$$;
+
 alter table public.profiles enable row level security;
 alter table public.inventory enable row level security;
 alter table public.activity_logs enable row level security;
+alter table public.site_settings enable row level security;
 
 drop policy if exists "profiles_read_self_or_admin" on public.profiles;
 create policy "profiles_read_self_or_admin" on public.profiles
@@ -213,11 +268,19 @@ create policy "logs_read_self_or_admin" on public.activity_logs
 for select to authenticated
 using (user_id = (select auth.uid()) or (select public.is_admin()));
 
+drop policy if exists "site_settings_public_read" on public.site_settings;
+create policy "site_settings_public_read" on public.site_settings
+for select to anon, authenticated
+using (true);
+
 revoke all on function public.record_my_login() from public, anon;
 revoke all on function public.admin_add_inventory_item(uuid, text, integer) from public, anon;
 revoke all on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) from public, anon;
+revoke all on function public.admin_save_site_settings(text, text, text, text, text, text) from public, anon;
 grant execute on function public.record_my_login() to authenticated;
 grant execute on function public.admin_add_inventory_item(uuid, text, integer) to authenticated;
 grant execute on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) to authenticated;
+grant execute on function public.admin_save_site_settings(text, text, text, text, text, text) to authenticated;
 grant select on public.profiles, public.inventory, public.activity_logs to authenticated;
-revoke insert, update, delete on public.profiles, public.inventory, public.activity_logs from anon, authenticated;
+grant select on public.site_settings to anon, authenticated;
+revoke insert, update, delete on public.profiles, public.inventory, public.activity_logs, public.site_settings from anon, authenticated;

@@ -65,6 +65,15 @@
     { id: "l3", user_id: "JM-0015", created_at: "2026-12-24", type: "ความประพฤติ", detail: "3 ดาว" },
     { id: "l4", user_id: "JM-0015", created_at: "2026-12-24", type: "สาเหตุ", detail: "ค่าเริ่มต้นผู้ใช้ทำงาน" }
   ];
+  const defaultSiteSettings = {
+    site_title: "CAM 22 • Personnel Files",
+    header_label: "CAM 22 • PERSONNEL FILES",
+    color_bg: "#071126",
+    color_nav: "#080f20",
+    color_paper: "#eee7cf",
+    color_accent: "#a63022"
+  };
+  let siteSettings = { ...defaultSiteSettings };
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>\"']/g, (char) =>
@@ -82,11 +91,64 @@
     const notice = $("notice");
     notice.textContent = message;
     notice.className = `notice ${type}`;
+    notice.hidden = false;
   }
 
   function showApp(show) {
     $("login-screen").hidden = show;
     $("app-screen").hidden = !show;
+  }
+
+  function applySiteSettings(settings) {
+    siteSettings = { ...defaultSiteSettings, ...settings };
+    const root = document.documentElement;
+    root.style.setProperty("--site-bg", siteSettings.color_bg);
+    root.style.setProperty("--site-nav", siteSettings.color_nav);
+    root.style.setProperty("--site-paper", siteSettings.color_paper);
+    root.style.setProperty("--site-accent", siteSettings.color_accent);
+    document.title = siteSettings.site_title;
+    $("site-header-label").textContent = siteSettings.header_label;
+    document.querySelector('meta[name="theme-color"]').content = siteSettings.color_nav;
+  }
+
+  async function loadSiteSettings() {
+    if (demoMode) {
+      const saved = localStorage.getItem("soulchoric-site-settings");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("บันทึกธีมตัวอย่างในเครื่องไม่ถูกต้อง");
+        }
+        const safeSettings = {
+          ...defaultSiteSettings,
+          site_title: typeof parsed.site_title === "string" ? parsed.site_title.slice(0, 80) : defaultSiteSettings.site_title,
+          header_label: typeof parsed.header_label === "string" ? parsed.header_label.slice(0, 80) : defaultSiteSettings.header_label
+        };
+        for (const key of ["color_bg", "color_nav", "color_paper", "color_accent"]) {
+          safeSettings[key] = /^#[0-9a-f]{6}$/i.test(parsed[key]) ? parsed[key] : defaultSiteSettings[key];
+        }
+        applySiteSettings(safeSettings);
+      } else {
+        applySiteSettings(defaultSiteSettings);
+      }
+      return;
+    }
+
+    const { data, error } = await client.from("site_settings")
+      .select("site_title,header_label,color_bg,color_nav,color_paper,color_accent")
+      .eq("id", 1)
+      .single();
+    if (error) throw error;
+    applySiteSettings(data);
+  }
+
+  function renderSiteSettingsForm() {
+    $("setting-site-title").value = siteSettings.site_title;
+    $("setting-header-label").value = siteSettings.header_label;
+    $("setting-bg").value = siteSettings.color_bg;
+    $("setting-nav").value = siteSettings.color_nav;
+    $("setting-paper").value = siteSettings.color_paper;
+    $("setting-accent").value = siteSettings.color_accent;
   }
 
   function setAuthMode(mode) {
@@ -121,7 +183,7 @@
   }
 
   function switchTab(tabId) {
-    if (tabId === "admin" && profile?.role !== "admin") return;
+    if (["admin", "site-settings"].includes(tabId) && profile?.role !== "admin") return;
     document.querySelectorAll(".section").forEach((section) =>
       section.classList.toggle("active", section.id === tabId)
     );
@@ -261,6 +323,8 @@
       renderBag(demoInventory.filter((item) => item.user_id === profile.id));
       if (profile.role === "admin") renderAdmin(demoProfiles, demoInventory);
       $("admin-nav").hidden = profile.role !== "admin";
+      $("site-settings-nav").hidden = profile.role !== "admin";
+      if (profile.role === "admin") renderSiteSettingsForm();
       return;
     }
 
@@ -282,6 +346,8 @@
     renderHistory(logs.filter((log) => log.user_id === profile.id));
     renderBag(inventory.filter((item) => item.user_id === profile.id));
     if (isAdmin) renderAdmin(users, inventory);
+    $("site-settings-nav").hidden = !isAdmin;
+    if (isAdmin) renderSiteSettingsForm();
   }
 
   async function loadSupabaseUser(user) {
@@ -291,6 +357,7 @@
     await client.rpc("record_my_login");
     profile.last_login = new Date().toISOString();
     $("admin-nav").hidden = profile.role !== "admin";
+    $("site-settings-nav").hidden = profile.role !== "admin";
     await renderData();
     showApp(true);
     switchTab("explorer");
@@ -308,6 +375,7 @@
     ) {
       demoMode = true;
       $("auth-mode-toggle").hidden = true;
+      await loadSiteSettings();
       showNotice("โหมดแสดงตัวอย่าง: ใช้อีเมลใดก็ได้และรหัสผ่านอย่างน้อย 8 ตัวอักษร");
       return;
     }
@@ -317,6 +385,7 @@
       return;
     }
     client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+    await loadSiteSettings();
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
     if (data.session) await loadSupabaseUser(data.session.user);
@@ -464,6 +533,46 @@
       showNotice("เพิ่มหรือปรับปรุงรายการเรียบร้อยแล้ว", "success");
     } catch (error) {
       showNotice(error.message || "ไม่มีสิทธิ์แก้ไข");
+    }
+  });
+
+  $("site-settings-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (profile?.role !== "admin") return;
+    const settings = {
+      site_title: $("setting-site-title").value.trim(),
+      header_label: $("setting-header-label").value.trim(),
+      color_bg: $("setting-bg").value,
+      color_nav: $("setting-nav").value,
+      color_paper: $("setting-paper").value,
+      color_accent: $("setting-accent").value
+    };
+    if (!settings.site_title || !settings.header_label) {
+      showNotice("กรุณากรอกชื่อเว็บไซต์และข้อความหัวเว็บ");
+      return;
+    }
+
+    try {
+      if (demoMode) {
+        localStorage.setItem("soulchoric-site-settings", JSON.stringify(settings));
+        applySiteSettings(settings);
+        showNotice("บันทึกในเครื่องนี้แล้ว โหมดตัวอย่างยังไม่ซิงก์ให้ผู้เข้าชมคนอื่น", "success");
+        return;
+      }
+
+      const { error } = await client.rpc("admin_save_site_settings", {
+        p_site_title: settings.site_title,
+        p_header_label: settings.header_label,
+        p_color_bg: settings.color_bg,
+        p_color_nav: settings.color_nav,
+        p_color_paper: settings.color_paper,
+        p_color_accent: settings.color_accent
+      });
+      if (error) throw error;
+      applySiteSettings(settings);
+      showNotice("บันทึกแล้ว ผู้เข้าชมทุกคนจะเห็นการปรับแต่งนี้", "success");
+    } catch (error) {
+      showNotice(error.message || "บันทึกการปรับแต่งไม่สำเร็จ");
     }
   });
 
