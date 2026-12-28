@@ -126,6 +126,32 @@
             <label for="setting-nav">สีแถบเมนู<input id="setting-nav" type="color"></label>
             <label for="setting-paper">สีกระดาษ/แฟ้ม<input id="setting-paper" type="color"></label>
             <label for="setting-accent">สีเน้น/แถบ HP<input id="setting-accent" type="color"></label>
+            <label for="setting-text">สีตัวอักษรหลัก<input id="setting-text" type="color"></label>
+            <label for="setting-muted">สีตัวอักษรรอง<input id="setting-muted" type="color"></label>
+            <label for="setting-line">สีเส้นขอบ<input id="setting-line" type="color"></label>
+          </div>
+          <div class="settings-typography">
+            <label for="setting-font">ฟอนต์เนื้อหา
+              <select id="setting-font">
+                <option>Sarabun</option><option>Noto Serif Thai</option><option>IBM Plex Mono</option>
+              </select>
+            </label>
+            <label for="setting-heading-font">ฟอนต์หัวข้อ
+              <select id="setting-heading-font">
+                <option>Noto Serif Thai</option><option>Sarabun</option><option>IBM Plex Mono</option>
+              </select>
+            </label>
+            <label for="setting-mono-font">ฟอนต์ตัวเลข/รหัส
+              <select id="setting-mono-font">
+                <option>IBM Plex Mono</option><option>Sarabun</option><option>Noto Serif Thai</option>
+              </select>
+            </label>
+            <label for="setting-font-scale">ขนาดตัวอักษร <output id="setting-font-scale-value">100%</output>
+              <input id="setting-font-scale" type="range" min="80" max="130" step="5" value="100">
+            </label>
+            <label for="setting-corner-radius">ความโค้งมุม <output id="setting-corner-radius-value">0 px</output>
+              <input id="setting-corner-radius" type="range" min="0" max="24" step="1" value="0">
+            </label>
           </div>
           <div class="builder-heading">
             <h2>ตัวสร้างหน้าเว็บ</h2>

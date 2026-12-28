@@ -11,6 +11,14 @@
   --site-paper: #eee7cf;
   --site-accent: #a63022;
   --site-nav: #080f20;
+  --site-text: #1b1a16;
+  --site-muted: #65645f;
+  --site-line: #aaa180;
+  --site-font: "Sarabun", sans-serif;
+  --site-heading-font: "Noto Serif Thai", serif;
+  --site-mono-font: "IBM Plex Mono", monospace;
+  --site-font-scale: 1;
+  --site-radius: 0px;
 }
 * { box-sizing: border-box; }
 body {
@@ -473,6 +481,30 @@ table.members th { background: #cfc5a6; }
   background: transparent;
   cursor: pointer;
 }
+.settings-typography {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.settings-typography label {
+  display: block;
+  padding: 12px;
+  border: 1px solid #59627a;
+  background: #111827;
+}
+.settings-typography select, .settings-typography input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.settings-typography select {
+  padding: 9px;
+  border: 1px solid #59627a;
+  background: #090f1d;
+  color: #fff;
+}
+.settings-typography output { color: #e2c26a; }
 .builder-heading {
   display: flex;
   justify-content: space-between;
@@ -542,3 +574,35 @@ table.members th { background: #cfc5a6; }
 @media (max-width: 760px) {
   .builder-page-heading, .builder-section { grid-template-columns: 1fr; }
 }
+
+body {
+  color: var(--site-text);
+  font-family: var(--site-font);
+  font-size: calc(16px * var(--site-font-scale));
+}
+.top-record, .mono, .value, .sheet-kicker, .status-label, .money-value, .stars, .hb-page-badge {
+  font-family: var(--site-mono-font);
+}
+.login-title, .page-title, .sheet-name, .handbook h2, #hb-page-title, .builder-content-section h2, .builder-page-heading {
+  font-family: var(--site-heading-font);
+}
+.page-title { font-size: calc(30px * var(--site-font-scale)); }
+.sheet-name { font-size: calc(38px * var(--site-font-scale)); }
+.login-title { font-size: calc(22px * var(--site-font-scale)); }
+.profile-row, .sheet-top { border-color: var(--site-line); }
+.subtitle, .muted { color: var(--site-muted); }
+.personnel-sheet, .profile-row, .sheet-top, .money, .latest-table td,
+.builder-content-section, .personnel-card, .handbook, table.members {
+  border-color: var(--site-line);
+}
+.page-title, .sheet-name, .profile-row, .builder-content-section {
+  color: var(--site-text);
+}
+.personnel-sheet, .personnel-card, .handbook, table.members, .builder-content-section {
+  border-radius: var(--site-radius);
+}
+.nav-btn, .btn, .btn-outline, .logout, input, select, textarea {
+  border-radius: var(--site-radius);
+}
+.btn, .hp-block.live { background-color: var(--site-accent); }
+.hp-block.live { border-color: var(--site-accent); }

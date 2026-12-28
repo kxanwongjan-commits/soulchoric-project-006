@@ -48,11 +48,27 @@ create table if not exists public.site_settings (
   color_nav text not null default '#080f20' check (color_nav ~ '^#[0-9A-Fa-f]{6}$'),
   color_paper text not null default '#eee7cf' check (color_paper ~ '^#[0-9A-Fa-f]{6}$'),
   color_accent text not null default '#a63022' check (color_accent ~ '^#[0-9A-Fa-f]{6}$'),
+  color_text text not null default '#1b1a16' check (color_text ~ '^#[0-9A-Fa-f]{6}$'),
+  color_muted text not null default '#65645f' check (color_muted ~ '^#[0-9A-Fa-f]{6}$'),
+  color_line text not null default '#aaa180' check (color_line ~ '^#[0-9A-Fa-f]{6}$'),
+  font_family text not null default 'Sarabun',
+  heading_font text not null default 'Noto Serif Thai',
+  mono_font text not null default 'IBM Plex Mono',
+  font_scale numeric not null default 1.0 check (font_scale between 0.8 and 1.3),
+  corner_radius integer not null default 0 check (corner_radius between 0 and 24),
   builder_pages jsonb not null default '[]'::jsonb check (jsonb_typeof(builder_pages) = 'array'),
   updated_at timestamptz not null default now()
 );
 
 alter table public.site_settings
+  add column if not exists color_text text not null default '#1b1a16',
+  add column if not exists color_muted text not null default '#65645f',
+  add column if not exists color_line text not null default '#aaa180',
+  add column if not exists font_family text not null default 'Sarabun',
+  add column if not exists heading_font text not null default 'Noto Serif Thai',
+  add column if not exists mono_font text not null default 'IBM Plex Mono',
+  add column if not exists font_scale numeric not null default 1.0,
+  add column if not exists corner_radius integer not null default 0,
   add column if not exists builder_pages jsonb not null default '[]'::jsonb;
 
 insert into public.site_settings (id) values (1)
@@ -221,6 +237,14 @@ create or replace function public.admin_save_site_settings(
   p_color_nav text,
   p_color_paper text,
   p_color_accent text,
+  p_color_text text,
+  p_color_muted text,
+  p_color_line text,
+  p_font_family text,
+  p_heading_font text,
+  p_mono_font text,
+  p_font_scale numeric,
+  p_corner_radius integer,
   p_builder_pages jsonb
 )
 returns void
@@ -242,8 +266,22 @@ begin
   if p_color_bg !~ '^#[0-9A-Fa-f]{6}$'
     or p_color_nav !~ '^#[0-9A-Fa-f]{6}$'
     or p_color_paper !~ '^#[0-9A-Fa-f]{6}$'
-    or p_color_accent !~ '^#[0-9A-Fa-f]{6}$' then
+    or p_color_accent !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_text !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_muted !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_line !~ '^#[0-9A-Fa-f]{6}$' then
     raise exception 'Colors must be six-digit hexadecimal values';
+  end if;
+  if coalesce(p_font_family, '') not in ('Sarabun', 'Noto Serif Thai', 'IBM Plex Mono')
+    or coalesce(p_heading_font, '') not in ('Sarabun', 'Noto Serif Thai', 'IBM Plex Mono')
+    or coalesce(p_mono_font, '') not in ('Sarabun', 'Noto Serif Thai', 'IBM Plex Mono') then
+    raise exception 'Unsupported font family';
+  end if;
+  if p_font_scale is null or p_font_scale not between 0.8 and 1.3 then
+    raise exception 'Font scale must be between 0.8 and 1.3';
+  end if;
+  if p_corner_radius is null or p_corner_radius not between 0 and 24 then
+    raise exception 'Corner radius must be between 0 and 24';
   end if;
   if jsonb_typeof(p_builder_pages) is distinct from 'array' then
     raise exception 'Builder must be an array';
@@ -294,6 +332,14 @@ begin
       color_nav = p_color_nav,
       color_paper = p_color_paper,
       color_accent = p_color_accent,
+      color_text = p_color_text,
+      color_muted = p_color_muted,
+      color_line = p_color_line,
+      font_family = p_font_family,
+      heading_font = p_heading_font,
+      mono_font = p_mono_font,
+      font_scale = p_font_scale,
+      corner_radius = p_corner_radius,
       builder_pages = p_builder_pages,
       updated_at = now()
   where id = 1;
@@ -328,11 +374,11 @@ using (true);
 revoke all on function public.record_my_login() from public, anon;
 revoke all on function public.admin_add_inventory_item(uuid, text, integer) from public, anon;
 revoke all on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) from public, anon;
-revoke all on function public.admin_save_site_settings(text, text, text, text, text, text, jsonb) from public, anon;
+revoke all on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, jsonb) from public, anon;
 grant execute on function public.record_my_login() to authenticated;
 grant execute on function public.admin_add_inventory_item(uuid, text, integer) to authenticated;
 grant execute on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) to authenticated;
-grant execute on function public.admin_save_site_settings(text, text, text, text, text, text, jsonb) to authenticated;
+grant execute on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, jsonb) to authenticated;
 grant select on public.profiles, public.inventory, public.activity_logs to authenticated;
 grant select on public.site_settings to anon, authenticated;
 revoke insert, update, delete on public.profiles, public.inventory, public.activity_logs, public.site_settings from anon, authenticated;

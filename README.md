@@ -28,7 +28,7 @@ Do not make `role` editable in the client or expose the Supabase service key. Us
 
 ## Admin website customization
 
-After running the schema above and setting the Supabase client config, sign in with an admin account and open **ปรับแต่งเว็บ**. Change the site title, header text, background, menu, paper, or accent colors. Add custom pages, rename them, add/delete/reorder content sections, and reorder custom pages before saving. Page and section text is rendered as plain text, never executable HTML. Core account/profile pages remain protected and cannot be deleted. Settings are stored in the shared `site_settings` table, readable by visitors and writable only through the admin-checked `admin_save_site_settings` database function. A static demo without Supabase saves its preview settings only in that browser.
+After running the schema above and setting the Supabase client config, sign in with an admin account and open **ปรับแต่งเว็บ**. Change the site title, header text, backgrounds, menu/paper/accent/text/muted/border colors, body/heading/monospace fonts, font scale, and corner radius. Add custom pages, rename them, add/delete/reorder content sections, and reorder custom pages before saving. Page and section text is rendered as plain text, never executable HTML. Core account/profile pages remain protected and cannot be deleted. Settings are stored in the shared `site_settings` table, readable by visitors and writable only through the admin-checked `admin_save_site_settings` database function. A static demo without Supabase saves its preview settings only in that browser.
 
 ## 2. Publish on GitHub Pages
 

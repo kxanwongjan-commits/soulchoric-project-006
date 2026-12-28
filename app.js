@@ -72,6 +72,14 @@
     color_nav: "#080f20",
     color_paper: "#eee7cf",
     color_accent: "#a63022",
+    color_text: "#1b1a16",
+    color_muted: "#65645f",
+    color_line: "#aaa180",
+    font_family: "Sarabun",
+    heading_font: "Noto Serif Thai",
+    mono_font: "IBM Plex Mono",
+    font_scale: 1,
+    corner_radius: 0,
     builder_pages: []
   };
   let siteSettings = { ...defaultSiteSettings };
@@ -101,9 +109,15 @@
   }
 
   function applySiteSettings(settings) {
+    const allowedFonts = ["Sarabun", "Noto Serif Thai", "IBM Plex Mono"];
     siteSettings = {
       ...defaultSiteSettings,
       ...settings,
+      font_family: allowedFonts.includes(settings.font_family) ? settings.font_family : defaultSiteSettings.font_family,
+      heading_font: allowedFonts.includes(settings.heading_font) ? settings.heading_font : defaultSiteSettings.heading_font,
+      mono_font: allowedFonts.includes(settings.mono_font) ? settings.mono_font : defaultSiteSettings.mono_font,
+      font_scale: Math.max(0.8, Math.min(1.3, Number(settings.font_scale) || 1)),
+      corner_radius: Math.max(0, Math.min(24, Number(settings.corner_radius) || 0)),
       builder_pages: normalizeBuilderPages(settings.builder_pages)
     };
     const root = document.documentElement;
@@ -111,6 +125,14 @@
     root.style.setProperty("--site-nav", siteSettings.color_nav);
     root.style.setProperty("--site-paper", siteSettings.color_paper);
     root.style.setProperty("--site-accent", siteSettings.color_accent);
+    root.style.setProperty("--site-text", siteSettings.color_text);
+    root.style.setProperty("--site-muted", siteSettings.color_muted);
+    root.style.setProperty("--site-line", siteSettings.color_line);
+    root.style.setProperty("--site-font", `'${siteSettings.font_family}', sans-serif`);
+    root.style.setProperty("--site-heading-font", `'${siteSettings.heading_font}', serif`);
+    root.style.setProperty("--site-mono-font", `'${siteSettings.mono_font}', monospace`);
+    root.style.setProperty("--site-font-scale", siteSettings.font_scale);
+    root.style.setProperty("--site-radius", `${siteSettings.corner_radius}px`);
     document.title = siteSettings.site_title;
     $("site-header-label").textContent = siteSettings.header_label;
     document.querySelector('meta[name="theme-color"]').content = siteSettings.color_nav;
@@ -188,9 +210,14 @@
           ...defaultSiteSettings,
           site_title: typeof parsed.site_title === "string" ? parsed.site_title.slice(0, 80) : defaultSiteSettings.site_title,
           header_label: typeof parsed.header_label === "string" ? parsed.header_label.slice(0, 80) : defaultSiteSettings.header_label,
+          font_family: parsed.font_family,
+          heading_font: parsed.heading_font,
+          mono_font: parsed.mono_font,
+          font_scale: parsed.font_scale,
+          corner_radius: parsed.corner_radius,
           builder_pages: normalizeBuilderPages(parsed.builder_pages)
         };
-        for (const key of ["color_bg", "color_nav", "color_paper", "color_accent"]) {
+        for (const key of ["color_bg", "color_nav", "color_paper", "color_accent", "color_text", "color_muted", "color_line"]) {
           safeSettings[key] = /^#[0-9a-f]{6}$/i.test(parsed[key]) ? parsed[key] : defaultSiteSettings[key];
         }
         applySiteSettings(safeSettings);
@@ -201,7 +228,7 @@
     }
 
     const { data, error } = await client.from("site_settings")
-      .select("site_title,header_label,color_bg,color_nav,color_paper,color_accent,builder_pages")
+      .select("site_title,header_label,color_bg,color_nav,color_paper,color_accent,color_text,color_muted,color_line,font_family,heading_font,mono_font,font_scale,corner_radius,builder_pages")
       .eq("id", 1)
       .single();
     if (error) throw error;
@@ -215,6 +242,16 @@
     $("setting-nav").value = siteSettings.color_nav;
     $("setting-paper").value = siteSettings.color_paper;
     $("setting-accent").value = siteSettings.color_accent;
+    $("setting-text").value = siteSettings.color_text;
+    $("setting-muted").value = siteSettings.color_muted;
+    $("setting-line").value = siteSettings.color_line;
+    $("setting-font").value = siteSettings.font_family;
+    $("setting-heading-font").value = siteSettings.heading_font;
+    $("setting-mono-font").value = siteSettings.mono_font;
+    $("setting-font-scale").value = Math.round(siteSettings.font_scale * 100);
+    $("setting-corner-radius").value = siteSettings.corner_radius;
+    $("setting-font-scale-value").textContent = `${Math.round(siteSettings.font_scale * 100)}%`;
+    $("setting-corner-radius-value").textContent = `${siteSettings.corner_radius} px`;
     renderBuilderEditor(siteSettings.builder_pages);
   }
 
@@ -609,6 +646,13 @@
     renderBuilderEditor(pages);
   });
 
+  $("setting-font-scale").addEventListener("input", (event) => {
+    $("setting-font-scale-value").textContent = `${event.target.value}%`;
+  });
+  $("setting-corner-radius").addEventListener("input", (event) => {
+    $("setting-corner-radius-value").textContent = `${event.target.value} px`;
+  });
+
   $("admin-item-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (profile?.role !== "admin") return;
@@ -711,6 +755,14 @@
       color_nav: $("setting-nav").value,
       color_paper: $("setting-paper").value,
       color_accent: $("setting-accent").value,
+      color_text: $("setting-text").value,
+      color_muted: $("setting-muted").value,
+      color_line: $("setting-line").value,
+      font_family: $("setting-font").value,
+      heading_font: $("setting-heading-font").value,
+      mono_font: $("setting-mono-font").value,
+      font_scale: Number($("setting-font-scale").value) / 100,
+      corner_radius: Number($("setting-corner-radius").value),
       builder_pages: collectBuilderPages()
     };
     if (!settings.site_title || !settings.header_label) {
@@ -733,6 +785,14 @@
         p_color_nav: settings.color_nav,
         p_color_paper: settings.color_paper,
         p_color_accent: settings.color_accent,
+        p_color_text: settings.color_text,
+        p_color_muted: settings.color_muted,
+        p_color_line: settings.color_line,
+        p_font_family: settings.font_family,
+        p_heading_font: settings.heading_font,
+        p_mono_font: settings.mono_font,
+        p_font_scale: settings.font_scale,
+        p_corner_radius: settings.corner_radius,
         p_builder_pages: settings.builder_pages
       });
       if (error) throw error;
