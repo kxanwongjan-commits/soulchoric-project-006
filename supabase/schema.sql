@@ -12,6 +12,7 @@ create table if not exists public.profiles (
   personality integer not null default 3 check (personality between 0 and 5),
   balance integer not null default 0,
   portrait_url text,
+  custom_sections jsonb not null default '[]'::jsonb check (jsonb_typeof(custom_sections) = 'array'),
   last_login timestamptz,
   created_at timestamptz not null default now()
 );
@@ -22,7 +23,8 @@ alter table public.profiles
   add column if not exists age integer,
   add column if not exists personality integer not null default 3,
   add column if not exists balance integer not null default 0,
-  add column if not exists portrait_url text;
+  add column if not exists portrait_url text,
+  add column if not exists custom_sections jsonb not null default '[]'::jsonb;
 
 create table if not exists public.inventory (
   id uuid primary key default gen_random_uuid(),
@@ -185,6 +187,8 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text);
+
 create or replace function public.admin_update_explorer(
   target_user uuid,
   new_display_name text,
@@ -196,7 +200,8 @@ create or replace function public.admin_update_explorer(
   new_sanity integer,
   new_personality integer,
   new_balance integer,
-  new_portrait_url text
+  new_portrait_url text,
+  new_custom_sections jsonb
 )
 returns void
 language plpgsql
@@ -216,6 +221,30 @@ begin
   if new_personality not between 0 and 5 then
     raise exception 'Personality must be between 0 and 5';
   end if;
+  if jsonb_typeof(new_custom_sections) is distinct from 'array' then
+    raise exception 'Custom profile sections must be an array';
+  end if;
+  if jsonb_array_length(new_custom_sections) > 20 then
+    raise exception 'A profile can contain at most 20 custom sections';
+  end if;
+  if exists (
+    select 1
+    from jsonb_array_elements(new_custom_sections) as sections(value)
+    group by value ->> 'id'
+    having count(*) > 1
+  ) then
+    raise exception 'Custom profile section IDs must be unique';
+  end if;
+  if exists (
+    select 1
+    from jsonb_array_elements(new_custom_sections) as sections(value)
+    where jsonb_typeof(value) is distinct from 'object'
+      or coalesce(value ->> 'id', '') !~ '^[A-Za-z0-9_-]{1,40}$'
+      or length(trim(coalesce(value ->> 'title', ''))) not between 1 and 100
+      or length(coalesce(value ->> 'body', '')) > 5000
+  ) then
+    raise exception 'Each custom section needs a title and up to 5000 characters of text';
+  end if;
 
   update public.profiles
   set
@@ -228,7 +257,8 @@ begin
     sanity = new_sanity,
     personality = new_personality,
     balance = new_balance,
-    portrait_url = nullif(trim(new_portrait_url), '')
+    portrait_url = nullif(trim(new_portrait_url), ''),
+    custom_sections = new_custom_sections
   where id = target_user;
 
   if not found then
@@ -405,11 +435,11 @@ using (true);
 
 revoke all on function public.record_my_login() from public, anon;
 revoke all on function public.admin_add_inventory_item(uuid, text, integer) from public, anon;
-revoke all on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) from public, anon;
+revoke all on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text, jsonb) from public, anon;
 revoke all on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, integer, integer, jsonb) from public, anon;
 grant execute on function public.record_my_login() to authenticated;
 grant execute on function public.admin_add_inventory_item(uuid, text, integer) to authenticated;
-grant execute on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) to authenticated;
+grant execute on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text, jsonb) to authenticated;
 grant execute on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, integer, integer, jsonb) to authenticated;
 grant select on public.profiles, public.inventory, public.activity_logs to authenticated;
 grant select on public.site_settings to anon, authenticated;

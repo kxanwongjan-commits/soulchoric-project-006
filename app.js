@@ -20,6 +20,7 @@
       personality: 3,
       balance: 120,
       portrait_url: "",
+      custom_sections: [],
       last_login: "2026-12-28T17:30:38"
     },
     {
@@ -36,6 +37,7 @@
       personality: 3,
       balance: 120,
       portrait_url: "",
+      custom_sections: [],
       last_login: "2026-12-28T17:30:38"
     },
     {
@@ -52,9 +54,23 @@
       personality: 2,
       balance: 50,
       portrait_url: "",
+      custom_sections: [],
       last_login: "2026-12-26T22:30:00"
     }
   ];
+  try {
+    const savedProfiles = JSON.parse(localStorage.getItem("soulchoric-demo-profiles") || "null");
+    if (Array.isArray(savedProfiles)) {
+      for (const savedProfile of savedProfiles) {
+        const existing = demoProfiles.find((item) => item.id === savedProfile.id);
+        if (existing && Array.isArray(savedProfile.custom_sections)) {
+          existing.custom_sections = savedProfile.custom_sections;
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Could not load demo profile data:", error);
+  }
   let demoInventory = [
     { id: "d1", user_id: "JM-0015", item_name: "ค่าความประพฤติดี", quantity: 1 },
     { id: "d2", user_id: "JM-0015", item_name: "ไอเทมพิเศษ", quantity: 1 }
@@ -178,6 +194,16 @@
           }];
         }) : []
       }];
+    });
+  }
+
+  function normalizeProfileSections(sections) {
+    if (!Array.isArray(sections)) return [];
+    return sections.slice(0, 20).flatMap((section) => {
+      if (!section || typeof section !== "object" || !/^[A-Za-z0-9_-]{1,40}$/.test(section.id || "")) return [];
+      const title = String(section.title || "").trim().slice(0, 100);
+      if (!title) return [];
+      return [{ id: section.id, title, body: String(section.body || "").slice(0, 5000) }];
     });
   }
 
@@ -394,6 +420,7 @@
     const portrait = profile.portrait_url
       ? `<img class="portrait" src="${escapeHtml(profile.portrait_url)}" alt="${name}">`
       : `<div class="portrait-placeholder">${escapeHtml(code).slice(0, 8)}</div>`;
+    const customSections = normalizeProfileSections(profile.custom_sections);
 
     $("explorer-card-content").innerHTML = `
       <article class="personnel-sheet">
@@ -426,6 +453,11 @@
             <div class="money-link" data-tab-jump="bag">ดูรายการเงิน</div>
           </aside>
         </div>
+        ${customSections.length ? `<div class="profile-custom-sections">${customSections.map((section) => `
+          <article class="profile-custom-section">
+            <h2>${escapeHtml(section.title)}</h2>
+            <p>${escapeHtml(section.body)}</p>
+          </article>`).join("")}</div>` : ""}
       </article>
     `;
   }
@@ -459,6 +491,28 @@
     `).join("");
   }
 
+  function renderProfileSectionEditor(sections) {
+    $("profile-sections-editor").innerHTML = normalizeProfileSections(sections).map((section, index, list) => `
+      <article class="profile-section-editor" data-section-id="${escapeHtml(section.id)}">
+        <label>หัวข้อ<input data-profile-section-title type="text" maxlength="100" required value="${escapeHtml(section.title)}"></label>
+        <label>ข้อมูล<textarea data-profile-section-body maxlength="5000" rows="4">${escapeHtml(section.body)}</textarea></label>
+        <div class="builder-actions">
+          <button type="button" class="btn-outline" data-profile-action="up" ${index === 0 ? "disabled" : ""}>ขึ้น</button>
+          <button type="button" class="btn-outline" data-profile-action="down" ${index === list.length - 1 ? "disabled" : ""}>ลง</button>
+          <button type="button" class="btn-outline danger" data-profile-action="delete">ลบหัวข้อ</button>
+        </div>
+      </article>
+    `).join("");
+  }
+
+  function collectProfileSections() {
+    return [...$("profile-sections-editor").querySelectorAll(".profile-section-editor")].map((section) => ({
+      id: section.dataset.sectionId,
+      title: section.querySelector("[data-profile-section-title]").value.trim(),
+      body: section.querySelector("[data-profile-section-body]").value
+    }));
+  }
+
   function renderAdmin(users, inventory) {
     const select = $("admin-target-user");
     select.innerHTML = users.map((user) =>
@@ -478,6 +532,7 @@
       $("admin-personality").value = user.personality ?? 3;
       $("admin-balance").value = user.balance ?? 0;
       $("admin-portrait").value = user.portrait_url || "";
+      renderProfileSectionEditor(user.custom_sections);
     };
     select.onchange = fillAdminFields;
     fillAdminFields();
@@ -516,7 +571,7 @@
       client.from("inventory").select("id,user_id,item_name,quantity").order("item_name"),
       client.from("activity_logs").select("id,user_id,created_at,type,detail").order("created_at", { ascending: false }).limit(200),
       isAdmin
-        ? client.from("profiles").select("id,email,display_name,nickname,personnel_code,age,role,status,hp,sanity,personality,balance,portrait_url,last_login,created_at").order("created_at")
+        ? client.from("profiles").select("id,email,display_name,nickname,personnel_code,age,role,status,hp,sanity,personality,balance,portrait_url,custom_sections,last_login,created_at").order("created_at")
         : Promise.resolve({ data: [], error: null })
     ]);
     for (const result of [inventoryResult, logsResult, profilesResult]) {
@@ -679,6 +734,35 @@
     renderBuilderEditor(pages);
   });
 
+  $("profile-section-add").addEventListener("click", () => {
+    if (profile?.role !== "admin") return;
+    const sections = collectProfileSections();
+    if (sections.length >= 20) {
+      showNotice("แต่ละแฟ้มเพิ่มหัวข้อข้อมูลได้สูงสุด 20 หัวข้อ");
+      return;
+    }
+    sections.push({ id: newBuilderId("u"), title: "หัวข้อใหม่", body: "" });
+    renderProfileSectionEditor(sections);
+  });
+
+  $("profile-sections-editor").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-profile-action]");
+    if (!button || profile?.role !== "admin") return;
+    const sections = collectProfileSections();
+    const sectionCard = button.closest(".profile-section-editor");
+    const index = sections.findIndex((section) => section.id === sectionCard.dataset.sectionId);
+    if (index < 0) return;
+    const action = button.dataset.profileAction;
+    if (action === "delete") {
+      sections.splice(index, 1);
+    } else if (action === "up" && index > 0) {
+      [sections[index - 1], sections[index]] = [sections[index], sections[index - 1]];
+    } else if (action === "down" && index < sections.length - 1) {
+      [sections[index + 1], sections[index]] = [sections[index], sections[index + 1]];
+    }
+    renderProfileSectionEditor(sections);
+  });
+
   $("setting-font-scale").addEventListener("input", (event) => {
     $("setting-font-scale-value").textContent = `${event.target.value}%`;
   });
@@ -708,6 +792,13 @@
     const portraitUrl = $("admin-portrait").value.trim();
     const itemName = $("admin-item-name").value.trim();
     const quantity = $("admin-item-qty").value === "" ? 0 : Number($("admin-item-qty").value);
+    const customSections = collectProfileSections();
+    if (customSections.length > 20 || customSections.some((section) =>
+      !section.title || section.title.length > 100 || section.body.length > 5000
+    )) {
+      showNotice("แต่ละหัวข้อต้องมีชื่อและข้อความไม่เกิน 5,000 ตัวอักษร (สูงสุด 20 หัวข้อ)");
+      return;
+    }
     if (!Number.isInteger(age) && $("admin-age").value !== "") {
       showNotice("อายุต้องเป็นจำนวนเต็ม");
       return;
@@ -733,8 +824,10 @@
         sanity,
         personality,
         balance,
-        portrait_url: portraitUrl
+        portrait_url: portraitUrl,
+        custom_sections: customSections
       });
+      localStorage.setItem("soulchoric-demo-profiles", JSON.stringify(demoProfiles));
       if (itemName && quantity !== 0) {
         const existing = demoInventory.find((item) => item.user_id === targetId && item.item_name === itemName);
         if (existing) existing.quantity += quantity;
@@ -765,7 +858,8 @@
         new_sanity: sanity,
         new_personality: personality,
         new_balance: balance,
-        new_portrait_url: portraitUrl
+        new_portrait_url: portraitUrl,
+        new_custom_sections: customSections
       });
       if (updateError) throw updateError;
       if (itemName && quantity !== 0) {
