@@ -71,7 +71,8 @@
     color_bg: "#071126",
     color_nav: "#080f20",
     color_paper: "#eee7cf",
-    color_accent: "#a63022"
+    color_accent: "#a63022",
+    builder_pages: []
   };
   let siteSettings = { ...defaultSiteSettings };
 
@@ -100,7 +101,11 @@
   }
 
   function applySiteSettings(settings) {
-    siteSettings = { ...defaultSiteSettings, ...settings };
+    siteSettings = {
+      ...defaultSiteSettings,
+      ...settings,
+      builder_pages: normalizeBuilderPages(settings.builder_pages)
+    };
     const root = document.documentElement;
     root.style.setProperty("--site-bg", siteSettings.color_bg);
     root.style.setProperty("--site-nav", siteSettings.color_nav);
@@ -109,6 +114,66 @@
     document.title = siteSettings.site_title;
     $("site-header-label").textContent = siteSettings.header_label;
     document.querySelector('meta[name="theme-color"]').content = siteSettings.color_nav;
+    renderCustomPages();
+  }
+
+  function normalizeBuilderPages(pages) {
+    if (!Array.isArray(pages)) return [];
+    return pages.slice(0, 20).flatMap((page) => {
+      if (!page || typeof page !== "object" || !/^[A-Za-z0-9_-]{1,40}$/.test(page.id || "")) return [];
+      return [{
+        id: page.id,
+        title: String(page.title || "").slice(0, 80),
+        sections: Array.isArray(page.sections) ? page.sections.slice(0, 30).flatMap((section) => {
+          if (!section || typeof section !== "object" || !/^[A-Za-z0-9_-]{1,40}$/.test(section.id || "")) return [];
+          return [{
+            id: section.id,
+            title: String(section.title || "").slice(0, 100),
+            body: String(section.body || "").slice(0, 3000)
+          }];
+        }) : []
+      }];
+    });
+  }
+
+  function renderCustomPages() {
+    document.querySelectorAll(".custom-nav-btn, .custom-page-section").forEach((element) => element.remove());
+    const nav = document.querySelector(".nav-wrap");
+    const main = document.querySelector("main");
+    const insertNavBefore = $("admin-nav");
+    const insertSectionBefore = $("admin");
+
+    siteSettings.builder_pages.forEach((page) => {
+      const navButton = document.createElement("button");
+      navButton.type = "button";
+      navButton.className = "nav-btn custom-nav-btn";
+      navButton.dataset.tab = `custom-page-${page.id}`;
+      navButton.textContent = page.title;
+      nav.insertBefore(navButton, insertNavBefore);
+
+      const pageSection = document.createElement("section");
+      pageSection.id = `custom-page-${page.id}`;
+      pageSection.className = "section custom-page-section";
+      const title = document.createElement("h1");
+      title.className = "page-title";
+      title.textContent = page.title;
+      pageSection.append(title);
+      page.sections.forEach((section) => {
+        const article = document.createElement("article");
+        article.className = "builder-content-section";
+        const heading = document.createElement("h2");
+        heading.textContent = section.title;
+        const body = document.createElement("p");
+        body.textContent = section.body;
+        article.append(heading, body);
+        pageSection.append(article);
+      });
+      main.insertBefore(pageSection, insertSectionBefore);
+    });
+
+    nav.querySelectorAll(".nav-btn").forEach((button) => {
+      button.onclick = () => switchTab(button.dataset.tab);
+    });
   }
 
   async function loadSiteSettings() {
@@ -122,7 +187,8 @@
         const safeSettings = {
           ...defaultSiteSettings,
           site_title: typeof parsed.site_title === "string" ? parsed.site_title.slice(0, 80) : defaultSiteSettings.site_title,
-          header_label: typeof parsed.header_label === "string" ? parsed.header_label.slice(0, 80) : defaultSiteSettings.header_label
+          header_label: typeof parsed.header_label === "string" ? parsed.header_label.slice(0, 80) : defaultSiteSettings.header_label,
+          builder_pages: normalizeBuilderPages(parsed.builder_pages)
         };
         for (const key of ["color_bg", "color_nav", "color_paper", "color_accent"]) {
           safeSettings[key] = /^#[0-9a-f]{6}$/i.test(parsed[key]) ? parsed[key] : defaultSiteSettings[key];
@@ -135,7 +201,7 @@
     }
 
     const { data, error } = await client.from("site_settings")
-      .select("site_title,header_label,color_bg,color_nav,color_paper,color_accent")
+      .select("site_title,header_label,color_bg,color_nav,color_paper,color_accent,builder_pages")
       .eq("id", 1)
       .single();
     if (error) throw error;
@@ -149,6 +215,53 @@
     $("setting-nav").value = siteSettings.color_nav;
     $("setting-paper").value = siteSettings.color_paper;
     $("setting-accent").value = siteSettings.color_accent;
+    renderBuilderEditor(siteSettings.builder_pages);
+  }
+
+  function newBuilderId(prefix) {
+    const raw = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    return `${prefix}-${raw.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 35)}`;
+  }
+
+  function renderBuilderEditor(pages) {
+    $("builder-pages").innerHTML = pages.map((page, pageIndex) => `
+      <article class="builder-page" data-page-id="${escapeHtml(page.id)}">
+        <div class="builder-page-heading">
+          <label>ชื่อหน้า<input data-page-title type="text" maxlength="80" required value="${escapeHtml(page.title)}"></label>
+          <div class="builder-actions">
+            <button type="button" class="btn-outline" data-action="page-up" ${pageIndex === 0 ? "disabled" : ""}>ขึ้น</button>
+            <button type="button" class="btn-outline" data-action="page-down" ${pageIndex === pages.length - 1 ? "disabled" : ""}>ลง</button>
+            <button type="button" class="btn-outline danger" data-action="page-delete">ลบหน้า</button>
+          </div>
+        </div>
+        <div class="builder-sections">
+          ${page.sections.map((section, sectionIndex) => `
+            <div class="builder-section" data-section-id="${escapeHtml(section.id)}">
+              <label>หัวข้อส่วน<input data-section-title type="text" maxlength="100" required value="${escapeHtml(section.title)}"></label>
+              <label>เนื้อหา<textarea data-section-body maxlength="3000" rows="4">${escapeHtml(section.body)}</textarea></label>
+              <div class="builder-actions">
+                <button type="button" class="btn-outline" data-action="section-up" ${sectionIndex === 0 ? "disabled" : ""}>ขึ้น</button>
+                <button type="button" class="btn-outline" data-action="section-down" ${sectionIndex === page.sections.length - 1 ? "disabled" : ""}>ลง</button>
+                <button type="button" class="btn-outline danger" data-action="section-delete">ลบส่วน</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+        <button type="button" class="btn-outline" data-action="section-add">+ เพิ่มส่วนเนื้อหา</button>
+      </article>
+    `).join("");
+  }
+
+  function collectBuilderPages() {
+    return [...$("builder-pages").querySelectorAll(".builder-page")].map((page) => ({
+      id: page.dataset.pageId,
+      title: page.querySelector("[data-page-title]").value.trim(),
+      sections: [...page.querySelectorAll(".builder-section")].map((section) => ({
+        id: section.dataset.sectionId,
+        title: section.querySelector("[data-section-title]").value.trim(),
+        body: section.querySelector("[data-section-body]").value
+      }))
+    }));
   }
 
   function setAuthMode(mode) {
@@ -444,6 +557,58 @@
     if (jump) switchTab(jump.dataset.tabJump);
   });
 
+  $("builder-add-page").addEventListener("click", () => {
+    const pages = collectBuilderPages();
+    if (pages.length >= 20) {
+      showNotice("เพิ่มได้สูงสุด 20 หน้า");
+      return;
+    }
+    pages.push({
+      id: newBuilderId("p"),
+      title: "หน้าใหม่",
+      sections: [{ id: newBuilderId("s"), title: "หัวข้อใหม่", body: "" }]
+    });
+    renderBuilderEditor(pages);
+  });
+
+  $("builder-pages").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    const pages = collectBuilderPages();
+    const pageCard = button.closest(".builder-page");
+    const pageIndex = pages.findIndex((page) => page.id === pageCard.dataset.pageId);
+    if (pageIndex < 0) return;
+    const action = button.dataset.action;
+
+    if (action === "page-delete") {
+      pages.splice(pageIndex, 1);
+    } else if (action === "page-up" && pageIndex > 0) {
+      [pages[pageIndex - 1], pages[pageIndex]] = [pages[pageIndex], pages[pageIndex - 1]];
+    } else if (action === "page-down" && pageIndex < pages.length - 1) {
+      [pages[pageIndex + 1], pages[pageIndex]] = [pages[pageIndex], pages[pageIndex + 1]];
+    } else if (action === "section-add") {
+      if (pages[pageIndex].sections.length >= 30) {
+        showNotice("แต่ละหน้าเพิ่มได้สูงสุด 30 ส่วน");
+        return;
+      }
+      pages[pageIndex].sections.push({ id: newBuilderId("s"), title: "หัวข้อใหม่", body: "" });
+    } else {
+      const sectionCard = button.closest(".builder-section");
+      const sectionIndex = pages[pageIndex].sections.findIndex((section) => section.id === sectionCard?.dataset.sectionId);
+      if (sectionIndex < 0) return;
+      if (action === "section-delete") {
+        pages[pageIndex].sections.splice(sectionIndex, 1);
+      } else if (action === "section-up" && sectionIndex > 0) {
+        [pages[pageIndex].sections[sectionIndex - 1], pages[pageIndex].sections[sectionIndex]] =
+          [pages[pageIndex].sections[sectionIndex], pages[pageIndex].sections[sectionIndex - 1]];
+      } else if (action === "section-down" && sectionIndex < pages[pageIndex].sections.length - 1) {
+        [pages[pageIndex].sections[sectionIndex + 1], pages[pageIndex].sections[sectionIndex]] =
+          [pages[pageIndex].sections[sectionIndex], pages[pageIndex].sections[sectionIndex + 1]];
+      }
+    }
+    renderBuilderEditor(pages);
+  });
+
   $("admin-item-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (profile?.role !== "admin") return;
@@ -545,7 +710,8 @@
       color_bg: $("setting-bg").value,
       color_nav: $("setting-nav").value,
       color_paper: $("setting-paper").value,
-      color_accent: $("setting-accent").value
+      color_accent: $("setting-accent").value,
+      builder_pages: collectBuilderPages()
     };
     if (!settings.site_title || !settings.header_label) {
       showNotice("กรุณากรอกชื่อเว็บไซต์และข้อความหัวเว็บ");
@@ -566,7 +732,8 @@
         p_color_bg: settings.color_bg,
         p_color_nav: settings.color_nav,
         p_color_paper: settings.color_paper,
-        p_color_accent: settings.color_accent
+        p_color_accent: settings.color_accent,
+        p_builder_pages: settings.builder_pages
       });
       if (error) throw error;
       applySiteSettings(settings);

@@ -48,8 +48,12 @@ create table if not exists public.site_settings (
   color_nav text not null default '#080f20' check (color_nav ~ '^#[0-9A-Fa-f]{6}$'),
   color_paper text not null default '#eee7cf' check (color_paper ~ '^#[0-9A-Fa-f]{6}$'),
   color_accent text not null default '#a63022' check (color_accent ~ '^#[0-9A-Fa-f]{6}$'),
+  builder_pages jsonb not null default '[]'::jsonb check (jsonb_typeof(builder_pages) = 'array'),
   updated_at timestamptz not null default now()
 );
+
+alter table public.site_settings
+  add column if not exists builder_pages jsonb not null default '[]'::jsonb;
 
 insert into public.site_settings (id) values (1)
 on conflict (id) do nothing;
@@ -208,19 +212,25 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_save_site_settings(text, text, text, text, text, text);
+
 create or replace function public.admin_save_site_settings(
   p_site_title text,
   p_header_label text,
   p_color_bg text,
   p_color_nav text,
   p_color_paper text,
-  p_color_accent text
+  p_color_accent text,
+  p_builder_pages jsonb
 )
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  page_doc jsonb;
+  section_doc jsonb;
 begin
   if (select auth.uid()) is null or not public.is_admin() then
     raise exception 'Admin access required' using errcode = '42501';
@@ -235,6 +245,47 @@ begin
     or p_color_accent !~ '^#[0-9A-Fa-f]{6}$' then
     raise exception 'Colors must be six-digit hexadecimal values';
   end if;
+  if jsonb_typeof(p_builder_pages) is distinct from 'array' then
+    raise exception 'Builder must be an array';
+  end if;
+  if jsonb_array_length(p_builder_pages) > 20 then
+    raise exception 'Builder must contain at most 20 pages';
+  end if;
+  if exists (
+    select 1
+    from jsonb_array_elements(p_builder_pages) as pages(value)
+    group by value ->> 'id'
+    having count(*) > 1
+  ) then
+    raise exception 'Builder page IDs must be unique';
+  end if;
+
+  for page_doc in select value from jsonb_array_elements(p_builder_pages)
+  loop
+    if jsonb_typeof(page_doc) is distinct from 'object' then
+      raise exception 'Invalid builder page';
+    end if;
+    if coalesce(page_doc ->> 'id', '') !~ '^[A-Za-z0-9_-]{1,40}$'
+      or length(trim(coalesce(page_doc ->> 'title', ''))) not between 1 and 80
+      or jsonb_typeof(page_doc -> 'sections') is distinct from 'array' then
+      raise exception 'Invalid builder page';
+    end if;
+    if jsonb_array_length(page_doc -> 'sections') > 30 then
+      raise exception 'Builder pages can contain at most 30 sections';
+    end if;
+
+    for section_doc in select value from jsonb_array_elements(page_doc -> 'sections')
+    loop
+      if jsonb_typeof(section_doc) is distinct from 'object' then
+        raise exception 'Invalid builder section';
+      end if;
+      if coalesce(section_doc ->> 'id', '') !~ '^[A-Za-z0-9_-]{1,40}$'
+        or length(trim(coalesce(section_doc ->> 'title', ''))) not between 1 and 100
+        or length(coalesce(section_doc ->> 'body', '')) > 3000 then
+        raise exception 'Invalid builder section';
+      end if;
+    end loop;
+  end loop;
 
   update public.site_settings
   set site_title = trim(p_site_title),
@@ -243,6 +294,7 @@ begin
       color_nav = p_color_nav,
       color_paper = p_color_paper,
       color_accent = p_color_accent,
+      builder_pages = p_builder_pages,
       updated_at = now()
   where id = 1;
 end;
@@ -276,11 +328,11 @@ using (true);
 revoke all on function public.record_my_login() from public, anon;
 revoke all on function public.admin_add_inventory_item(uuid, text, integer) from public, anon;
 revoke all on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) from public, anon;
-revoke all on function public.admin_save_site_settings(text, text, text, text, text, text) from public, anon;
+revoke all on function public.admin_save_site_settings(text, text, text, text, text, text, jsonb) from public, anon;
 grant execute on function public.record_my_login() to authenticated;
 grant execute on function public.admin_add_inventory_item(uuid, text, integer) to authenticated;
 grant execute on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) to authenticated;
-grant execute on function public.admin_save_site_settings(text, text, text, text, text, text) to authenticated;
+grant execute on function public.admin_save_site_settings(text, text, text, text, text, text, jsonb) to authenticated;
 grant select on public.profiles, public.inventory, public.activity_logs to authenticated;
 grant select on public.site_settings to anon, authenticated;
 revoke insert, update, delete on public.profiles, public.inventory, public.activity_logs, public.site_settings from anon, authenticated;
