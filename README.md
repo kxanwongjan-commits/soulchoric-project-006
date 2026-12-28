@@ -11,7 +11,12 @@ Static Thai-language explorer portal. Authentication and persistent profiles, in
 5. In **Authentication → URL Configuration**, set the Site URL to the deployed Pages URL and add that URL to the Redirect URLs list.
 6. Enable email/password sign-in. If email confirmation is on, new explorers must confirm their email before signing in.
 
-New sign-ups get the `user` role. To grant the first administrator, sign up and confirm the intended admin email, then run this in the SQL Editor, replacing the email:
+New sign-ups get the `user` role. The following operators are authorized for admin access:
+
+- `kxanwongjanloy@gmail.com`
+- `manunchaya.ff@gmail.com`
+
+Running `supabase/schema.sql` promotes existing profiles with those emails and makes future sign-ups with those emails create `admin` profiles automatically. To use another administrator, run this in the SQL Editor, replacing the email:
 
 ```sql
 update public.profiles

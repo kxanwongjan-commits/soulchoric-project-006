@@ -8,10 +8,26 @@
   const demoProfiles = [
     {
       id: "JM-0015",
-      email: "earer@example.com",
+      email: "kxanwongjanloy@gmail.com",
       display_name: "วินาศ สันทะไว",
       nickname: "อาสัญ",
       personnel_code: "JM-0015",
+      age: 21,
+      role: "admin",
+      status: "ประจำงาน",
+      hp: 100,
+      sanity: 100,
+      personality: 3,
+      balance: 120,
+      portrait_url: "",
+      last_login: "2026-12-28T17:30:38"
+    },
+    {
+      id: "JM-0016",
+      email: "manunchaya.ff@gmail.com",
+      display_name: "มานุชญา",
+      nickname: "นุน",
+      personnel_code: "JM-0016",
       age: 21,
       role: "admin",
       status: "ประจำงาน",
