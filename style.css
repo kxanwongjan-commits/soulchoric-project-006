@@ -11,6 +11,10 @@
   --site-paper: #eee7cf;
   --site-accent: #a63022;
   --site-nav: #080f20;
+  --site-nav-text: #91a1bd;
+  --site-nav-active-text: #e5dfcb;
+  --site-nav-hover-text: #ffffff;
+  --site-nav-indicator: #a63022;
   --site-text: #1b1a16;
   --site-muted: #65645f;
   --site-line: #aaa180;
@@ -19,6 +23,8 @@
   --site-mono-font: "IBM Plex Mono", monospace;
   --site-font-scale: 1;
   --site-radius: 0px;
+  --site-nav-height: 54px;
+  --site-nav-gap: 28px;
 }
 * { box-sizing: border-box; }
 body {
@@ -117,9 +123,9 @@ button, input, select { font: inherit; }
   display: none;
 }
 nav {
-  height: 54px;
+  height: var(--site-nav-height);
   background: var(--site-nav);
-  border-bottom: 1px solid #59627a;
+  border-bottom: 1px solid var(--site-line);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -130,7 +136,7 @@ nav {
   margin: auto;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: var(--site-nav-gap);
   padding: 0 26px;
 }
 .nav-btn {
@@ -138,13 +144,13 @@ nav {
   border: 0;
   border-bottom: 3px solid transparent;
   background: none;
-  color: #91a1bd;
+  color: var(--site-nav-text);
   cursor: pointer;
   font-size: 16px;
   font-weight: 700;
 }
-.nav-btn:hover { color: #e5dfcb; }
-.nav-btn.active { color: #e5dfcb; border-bottom-color: var(--site-accent); }
+.nav-btn:hover { color: var(--site-nav-hover-text); }
+.nav-btn.active { color: var(--site-nav-active-text); border-bottom-color: var(--site-nav-indicator); }
 #logout-btn-placeholder { margin-left: auto; }
 .logout {
   margin-left: auto;
@@ -574,6 +580,7 @@ table.members th { background: #cfc5a6; }
 @media (max-width: 760px) {
   .builder-page-heading, .builder-section { grid-template-columns: 1fr; }
 }
+.nav-btn.active { border-bottom-color: var(--site-nav-indicator); }
 
 body {
   color: var(--site-text);

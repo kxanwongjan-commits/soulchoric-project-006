@@ -70,6 +70,10 @@
     header_label: "CAM 22 • PERSONNEL FILES",
     color_bg: "#071126",
     color_nav: "#080f20",
+    color_nav_text: "#91a1bd",
+    color_nav_active_text: "#e5dfcb",
+    color_nav_hover_text: "#ffffff",
+    color_nav_indicator: "#a63022",
     color_paper: "#eee7cf",
     color_accent: "#a63022",
     color_text: "#1b1a16",
@@ -80,6 +84,8 @@
     mono_font: "IBM Plex Mono",
     font_scale: 1,
     corner_radius: 0,
+    nav_height: 54,
+    nav_gap: 28,
     builder_pages: []
   };
   let siteSettings = { ...defaultSiteSettings };
@@ -110,19 +116,34 @@
 
   function applySiteSettings(settings) {
     const allowedFonts = ["Sarabun", "Noto Serif Thai", "IBM Plex Mono"];
+    const colorKeys = [
+      "color_bg", "color_nav", "color_nav_text", "color_nav_active_text",
+      "color_nav_hover_text", "color_nav_indicator", "color_paper",
+      "color_accent", "color_text", "color_muted", "color_line"
+    ];
     siteSettings = {
       ...defaultSiteSettings,
       ...settings,
+      ...Object.fromEntries(colorKeys.map((key) => [
+        key,
+        /^#[0-9a-f]{6}$/i.test(settings[key] || "") ? settings[key] : defaultSiteSettings[key]
+      ])),
       font_family: allowedFonts.includes(settings.font_family) ? settings.font_family : defaultSiteSettings.font_family,
       heading_font: allowedFonts.includes(settings.heading_font) ? settings.heading_font : defaultSiteSettings.heading_font,
       mono_font: allowedFonts.includes(settings.mono_font) ? settings.mono_font : defaultSiteSettings.mono_font,
       font_scale: Math.max(0.8, Math.min(1.3, Number(settings.font_scale) || 1)),
       corner_radius: Math.max(0, Math.min(24, Number(settings.corner_radius) || 0)),
+      nav_height: Math.max(40, Math.min(90, Number(settings.nav_height) || defaultSiteSettings.nav_height)),
+      nav_gap: Math.max(0, Math.min(48, Number(settings.nav_gap) || 0)),
       builder_pages: normalizeBuilderPages(settings.builder_pages)
     };
     const root = document.documentElement;
     root.style.setProperty("--site-bg", siteSettings.color_bg);
     root.style.setProperty("--site-nav", siteSettings.color_nav);
+    root.style.setProperty("--site-nav-text", siteSettings.color_nav_text);
+    root.style.setProperty("--site-nav-active-text", siteSettings.color_nav_active_text);
+    root.style.setProperty("--site-nav-hover-text", siteSettings.color_nav_hover_text);
+    root.style.setProperty("--site-nav-indicator", siteSettings.color_nav_indicator);
     root.style.setProperty("--site-paper", siteSettings.color_paper);
     root.style.setProperty("--site-accent", siteSettings.color_accent);
     root.style.setProperty("--site-text", siteSettings.color_text);
@@ -133,6 +154,8 @@
     root.style.setProperty("--site-mono-font", `'${siteSettings.mono_font}', monospace`);
     root.style.setProperty("--site-font-scale", siteSettings.font_scale);
     root.style.setProperty("--site-radius", `${siteSettings.corner_radius}px`);
+    root.style.setProperty("--site-nav-height", `${siteSettings.nav_height}px`);
+    root.style.setProperty("--site-nav-gap", `${siteSettings.nav_gap}px`);
     document.title = siteSettings.site_title;
     $("site-header-label").textContent = siteSettings.header_label;
     document.querySelector('meta[name="theme-color"]').content = siteSettings.color_nav;
@@ -215,9 +238,11 @@
           mono_font: parsed.mono_font,
           font_scale: parsed.font_scale,
           corner_radius: parsed.corner_radius,
+          nav_height: parsed.nav_height,
+          nav_gap: parsed.nav_gap,
           builder_pages: normalizeBuilderPages(parsed.builder_pages)
         };
-        for (const key of ["color_bg", "color_nav", "color_paper", "color_accent", "color_text", "color_muted", "color_line"]) {
+        for (const key of ["color_bg", "color_nav", "color_nav_text", "color_nav_active_text", "color_nav_hover_text", "color_nav_indicator", "color_paper", "color_accent", "color_text", "color_muted", "color_line"]) {
           safeSettings[key] = /^#[0-9a-f]{6}$/i.test(parsed[key]) ? parsed[key] : defaultSiteSettings[key];
         }
         applySiteSettings(safeSettings);
@@ -228,7 +253,7 @@
     }
 
     const { data, error } = await client.from("site_settings")
-      .select("site_title,header_label,color_bg,color_nav,color_paper,color_accent,color_text,color_muted,color_line,font_family,heading_font,mono_font,font_scale,corner_radius,builder_pages")
+      .select("site_title,header_label,color_bg,color_nav,color_nav_text,color_nav_active_text,color_nav_hover_text,color_nav_indicator,color_paper,color_accent,color_text,color_muted,color_line,font_family,heading_font,mono_font,font_scale,corner_radius,nav_height,nav_gap,builder_pages")
       .eq("id", 1)
       .single();
     if (error) throw error;
@@ -240,6 +265,10 @@
     $("setting-header-label").value = siteSettings.header_label;
     $("setting-bg").value = siteSettings.color_bg;
     $("setting-nav").value = siteSettings.color_nav;
+    $("setting-nav-text").value = siteSettings.color_nav_text;
+    $("setting-nav-active-text").value = siteSettings.color_nav_active_text;
+    $("setting-nav-hover-text").value = siteSettings.color_nav_hover_text;
+    $("setting-nav-indicator").value = siteSettings.color_nav_indicator;
     $("setting-paper").value = siteSettings.color_paper;
     $("setting-accent").value = siteSettings.color_accent;
     $("setting-text").value = siteSettings.color_text;
@@ -250,8 +279,12 @@
     $("setting-mono-font").value = siteSettings.mono_font;
     $("setting-font-scale").value = Math.round(siteSettings.font_scale * 100);
     $("setting-corner-radius").value = siteSettings.corner_radius;
+    $("setting-nav-height").value = siteSettings.nav_height;
+    $("setting-nav-gap").value = siteSettings.nav_gap;
     $("setting-font-scale-value").textContent = `${Math.round(siteSettings.font_scale * 100)}%`;
     $("setting-corner-radius-value").textContent = `${siteSettings.corner_radius} px`;
+    $("setting-nav-height-value").textContent = `${siteSettings.nav_height} px`;
+    $("setting-nav-gap-value").textContent = `${siteSettings.nav_gap} px`;
     renderBuilderEditor(siteSettings.builder_pages);
   }
 
@@ -652,6 +685,12 @@
   $("setting-corner-radius").addEventListener("input", (event) => {
     $("setting-corner-radius-value").textContent = `${event.target.value} px`;
   });
+  $("setting-nav-height").addEventListener("input", (event) => {
+    $("setting-nav-height-value").textContent = `${event.target.value} px`;
+  });
+  $("setting-nav-gap").addEventListener("input", (event) => {
+    $("setting-nav-gap-value").textContent = `${event.target.value} px`;
+  });
 
   $("admin-item-form").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -753,6 +792,10 @@
       header_label: $("setting-header-label").value.trim(),
       color_bg: $("setting-bg").value,
       color_nav: $("setting-nav").value,
+      color_nav_text: $("setting-nav-text").value,
+      color_nav_active_text: $("setting-nav-active-text").value,
+      color_nav_hover_text: $("setting-nav-hover-text").value,
+      color_nav_indicator: $("setting-nav-indicator").value,
       color_paper: $("setting-paper").value,
       color_accent: $("setting-accent").value,
       color_text: $("setting-text").value,
@@ -763,6 +806,8 @@
       mono_font: $("setting-mono-font").value,
       font_scale: Number($("setting-font-scale").value) / 100,
       corner_radius: Number($("setting-corner-radius").value),
+      nav_height: Number($("setting-nav-height").value),
+      nav_gap: Number($("setting-nav-gap").value),
       builder_pages: collectBuilderPages()
     };
     if (!settings.site_title || !settings.header_label) {
@@ -783,6 +828,10 @@
         p_header_label: settings.header_label,
         p_color_bg: settings.color_bg,
         p_color_nav: settings.color_nav,
+        p_color_nav_text: settings.color_nav_text,
+        p_color_nav_active_text: settings.color_nav_active_text,
+        p_color_nav_hover_text: settings.color_nav_hover_text,
+        p_color_nav_indicator: settings.color_nav_indicator,
         p_color_paper: settings.color_paper,
         p_color_accent: settings.color_accent,
         p_color_text: settings.color_text,
@@ -793,6 +842,8 @@
         p_mono_font: settings.mono_font,
         p_font_scale: settings.font_scale,
         p_corner_radius: settings.corner_radius,
+        p_nav_height: settings.nav_height,
+        p_nav_gap: settings.nav_gap,
         p_builder_pages: settings.builder_pages
       });
       if (error) throw error;

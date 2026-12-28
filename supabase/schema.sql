@@ -46,6 +46,10 @@ create table if not exists public.site_settings (
   header_label text not null default 'CAM 22 • PERSONNEL FILES',
   color_bg text not null default '#071126' check (color_bg ~ '^#[0-9A-Fa-f]{6}$'),
   color_nav text not null default '#080f20' check (color_nav ~ '^#[0-9A-Fa-f]{6}$'),
+  color_nav_text text not null default '#91a1bd' check (color_nav_text ~ '^#[0-9A-Fa-f]{6}$'),
+  color_nav_active_text text not null default '#e5dfcb' check (color_nav_active_text ~ '^#[0-9A-Fa-f]{6}$'),
+  color_nav_hover_text text not null default '#ffffff' check (color_nav_hover_text ~ '^#[0-9A-Fa-f]{6}$'),
+  color_nav_indicator text not null default '#a63022' check (color_nav_indicator ~ '^#[0-9A-Fa-f]{6}$'),
   color_paper text not null default '#eee7cf' check (color_paper ~ '^#[0-9A-Fa-f]{6}$'),
   color_accent text not null default '#a63022' check (color_accent ~ '^#[0-9A-Fa-f]{6}$'),
   color_text text not null default '#1b1a16' check (color_text ~ '^#[0-9A-Fa-f]{6}$'),
@@ -56,11 +60,17 @@ create table if not exists public.site_settings (
   mono_font text not null default 'IBM Plex Mono',
   font_scale numeric not null default 1.0 check (font_scale between 0.8 and 1.3),
   corner_radius integer not null default 0 check (corner_radius between 0 and 24),
+  nav_height integer not null default 54 check (nav_height between 40 and 90),
+  nav_gap integer not null default 28 check (nav_gap between 0 and 48),
   builder_pages jsonb not null default '[]'::jsonb check (jsonb_typeof(builder_pages) = 'array'),
   updated_at timestamptz not null default now()
 );
 
 alter table public.site_settings
+  add column if not exists color_nav_text text not null default '#91a1bd',
+  add column if not exists color_nav_active_text text not null default '#e5dfcb',
+  add column if not exists color_nav_hover_text text not null default '#ffffff',
+  add column if not exists color_nav_indicator text not null default '#a63022',
   add column if not exists color_text text not null default '#1b1a16',
   add column if not exists color_muted text not null default '#65645f',
   add column if not exists color_line text not null default '#aaa180',
@@ -69,6 +79,8 @@ alter table public.site_settings
   add column if not exists mono_font text not null default 'IBM Plex Mono',
   add column if not exists font_scale numeric not null default 1.0,
   add column if not exists corner_radius integer not null default 0,
+  add column if not exists nav_height integer not null default 54,
+  add column if not exists nav_gap integer not null default 28,
   add column if not exists builder_pages jsonb not null default '[]'::jsonb;
 
 insert into public.site_settings (id) values (1)
@@ -228,13 +240,17 @@ begin
 end;
 $$;
 
-drop function if exists public.admin_save_site_settings(text, text, text, text, text, text);
+drop function if exists public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, jsonb);
 
 create or replace function public.admin_save_site_settings(
   p_site_title text,
   p_header_label text,
   p_color_bg text,
   p_color_nav text,
+  p_color_nav_text text,
+  p_color_nav_active_text text,
+  p_color_nav_hover_text text,
+  p_color_nav_indicator text,
   p_color_paper text,
   p_color_accent text,
   p_color_text text,
@@ -245,6 +261,8 @@ create or replace function public.admin_save_site_settings(
   p_mono_font text,
   p_font_scale numeric,
   p_corner_radius integer,
+  p_nav_height integer,
+  p_nav_gap integer,
   p_builder_pages jsonb
 )
 returns void
@@ -265,6 +283,10 @@ begin
   end if;
   if p_color_bg !~ '^#[0-9A-Fa-f]{6}$'
     or p_color_nav !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_nav_text !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_nav_active_text !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_nav_hover_text !~ '^#[0-9A-Fa-f]{6}$'
+    or p_color_nav_indicator !~ '^#[0-9A-Fa-f]{6}$'
     or p_color_paper !~ '^#[0-9A-Fa-f]{6}$'
     or p_color_accent !~ '^#[0-9A-Fa-f]{6}$'
     or p_color_text !~ '^#[0-9A-Fa-f]{6}$'
@@ -282,6 +304,10 @@ begin
   end if;
   if p_corner_radius is null or p_corner_radius not between 0 and 24 then
     raise exception 'Corner radius must be between 0 and 24';
+  end if;
+  if p_nav_height is null or p_nav_height not between 40 and 90
+    or p_nav_gap is null or p_nav_gap not between 0 and 48 then
+    raise exception 'Navigation layout values are out of range';
   end if;
   if jsonb_typeof(p_builder_pages) is distinct from 'array' then
     raise exception 'Builder must be an array';
@@ -330,6 +356,10 @@ begin
       header_label = trim(p_header_label),
       color_bg = p_color_bg,
       color_nav = p_color_nav,
+      color_nav_text = p_color_nav_text,
+      color_nav_active_text = p_color_nav_active_text,
+      color_nav_hover_text = p_color_nav_hover_text,
+      color_nav_indicator = p_color_nav_indicator,
       color_paper = p_color_paper,
       color_accent = p_color_accent,
       color_text = p_color_text,
@@ -340,6 +370,8 @@ begin
       mono_font = p_mono_font,
       font_scale = p_font_scale,
       corner_radius = p_corner_radius,
+      nav_height = p_nav_height,
+      nav_gap = p_nav_gap,
       builder_pages = p_builder_pages,
       updated_at = now()
   where id = 1;
@@ -374,11 +406,11 @@ using (true);
 revoke all on function public.record_my_login() from public, anon;
 revoke all on function public.admin_add_inventory_item(uuid, text, integer) from public, anon;
 revoke all on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) from public, anon;
-revoke all on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, jsonb) from public, anon;
+revoke all on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, integer, integer, jsonb) from public, anon;
 grant execute on function public.record_my_login() to authenticated;
 grant execute on function public.admin_add_inventory_item(uuid, text, integer) to authenticated;
 grant execute on function public.admin_update_explorer(uuid, text, text, text, integer, text, integer, integer, integer, integer, text) to authenticated;
-grant execute on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, jsonb) to authenticated;
+grant execute on function public.admin_save_site_settings(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, numeric, integer, integer, integer, jsonb) to authenticated;
 grant select on public.profiles, public.inventory, public.activity_logs to authenticated;
 grant select on public.site_settings to anon, authenticated;
 revoke insert, update, delete on public.profiles, public.inventory, public.activity_logs, public.site_settings from anon, authenticated;
