@@ -1,2 +1,35 @@
-# soulchoric-project-006
-Soulchoric Project 006 explorer portal with Supabase authentication and data storage
+# Soulchoric Project 006 — Explorer System
+
+Static Thai-language explorer portal. Authentication and persistent profiles, inventory, and activity history are backed by Supabase. Row-level security protects user data; admin-only inventory grants are checked inside a database function, not trusted from the browser.
+
+## 1. Create Supabase project
+
+1. Create a project at [supabase.com](https://supabase.com/).
+2. In **SQL Editor**, run the full contents of [`supabase/schema.sql`](supabase/schema.sql).
+3. In **Project Settings → API**, copy the Project URL and the publishable key (or legacy `anon` key). These are client-side values; **never use `service_role` or a secret key in this website**.
+4. Put the URL and publishable/anon key in `config.js`.
+5. In **Authentication → URL Configuration**, set the Site URL to the deployed Pages URL and add that URL to the Redirect URLs list.
+6. Enable email/password sign-in. If email confirmation is on, new explorers must confirm their email before signing in.
+
+New sign-ups get the `user` role. To grant the first administrator, sign up and confirm the intended admin email, then run this in the SQL Editor, replacing the email:
+
+```sql
+update public.profiles
+set role = 'admin'
+where lower(email) = lower('owner@example.com');
+```
+
+Do not make `role` editable in the client or expose the Supabase service key. User profiles and item history are protected by RLS; only an admin can call `admin_add_inventory_item`.
+
+## 2. Publish on GitHub Pages
+
+1. In this repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source.
+2. Push/merge changes to `main`. The workflow in `.github/workflows/pages.yml` publishes the root site.
+3. Wait for the **Deploy to GitHub Pages** workflow, then use the Pages URL shown in repository settings.
+4. Add that URL to the Supabase Auth Site URL and Redirect URLs as described above.
+
+The repository is private. GitHub Pages availability for a private repository depends on the account plan; if Pages is unavailable, use a public repository or a static host connected to this repository. The web app itself is intended to be reachable by its visitors once deployed.
+
+## Local preview
+
+Serve the repository root with any static HTTP server, then open its local URL. Opening `index.html` directly as a `file://` URL is not supported by Supabase Auth. Until `config.js` is configured, the login form stays disabled and explains what setup is missing.

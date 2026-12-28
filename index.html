@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090b">
+  <title>Soulchoric Project 006 • Explorer System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Noto+Serif+Thai:wght@500;700&family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="warning-tape">WARNING /// SOULCHORIC PROJECT 006 /// AUTHORIZED EXPLORERS ONLY ///</div>
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+  <section id="login-screen" class="login-card">
+    <h1 class="login-title">SOULCHORIC <span>006</span></h1>
+    <p class="muted center">EXPLORER ACCESS TERMINAL</p>
+    <form id="auth-form">
+      <label for="auth-email">อีเมล</label>
+      <input id="auth-email" type="email" autocomplete="email" required placeholder="explorer@example.com">
+      <label for="auth-password">รหัสผ่าน</label>
+      <input id="auth-password" type="password" autocomplete="current-password" minlength="8" required placeholder="อย่างน้อย 8 ตัวอักษร">
+      <div id="signup-name-wrap" hidden>
+        <label for="auth-name">ชื่อที่แสดง</label>
+        <input id="auth-name" type="text" autocomplete="name" maxlength="80" placeholder="ชื่อของนักสำรวจ">
+      </div>
+      <button id="auth-submit" class="btn" type="submit">เข้าสู่ระบบ</button>
+    </form>
+    <button id="auth-mode-toggle" class="link-btn" type="button">ยังไม่มีบัญชี? สมัครใช้งาน</button>
+    <p class="setup-note">บัญชีใหม่จะได้รับสิทธิ์นักสำรวจทั่วไป การเพิ่มสิทธิ์ผู้ดูแลต้องทำในฐานข้อมูลตามคู่มือติดตั้ง</p>
+  </section>
+
+  <div id="app-screen" hidden>
+    <header class="top-bar">
+      <div class="brand"><span class="crosshair">⊕</span> SOULCHORIC PROJECT 006</div>
+      <div class="user-info"><span id="header-user-info"></span><button id="logout-btn" class="logout" type="button">ออกจากระบบ</button></div>
+    </header>
+    <nav aria-label="เมนูหลัก">
+      <div class="nav-wrap">
+        <button class="nav-btn active" data-tab="explorer">แฟ้มนักสำรวจ</button>
+        <button class="nav-btn" data-tab="history">ประวัติการเปลี่ยนแปลง</button>
+        <button class="nav-btn" data-tab="bag">กระเป๋า</button>
+        <button class="nav-btn" data-tab="handbook">หนังสือคู่มือ</button>
+        <button class="nav-btn admin-only" id="admin-nav" data-tab="admin" hidden>ตารางสมาชิกทั้งหมด (Admin)</button>
+      </div>
+    </nav>
+    <main>
+      <section id="explorer" class="section active">
+        <h1 class="page-title">แฟ้มนักสำรวจ</h1>
+        <p class="subtitle">ข้อมูลส่วนตัวและสถานะการสำรวจปัจจุบัน</p>
+        <div id="explorer-card-content" class="explorer-card"></div>
+      </section>
+      <section id="history" class="section">
+        <h1 class="page-title">ประวัติการเปลี่ยนแปลง</h1>
+        <p class="subtitle">บันทึกการเปลี่ยนแปลงค่าสถานะและรายการไอเทม</p>
+        <div class="table-scroll"><table><thead><tr><th>เวลา</th><th>ประเภท</th><th>รายละเอียด</th></tr></thead><tbody id="history-tbody"></tbody></table></div>
+      </section>
+      <section id="bag" class="section">
+        <h1 class="page-title">กระเป๋า</h1>
+        <p class="subtitle">ไอเทมสนับสนุนสำหรับนักสำรวจ</p>
+        <div id="bag-container" class="bag-grid"></div>
+      </section>
+      <section id="admin" class="section">
+        <h1 class="page-title admin-title">ตารางสมาชิกทั้งหมด (Admin Only)</h1>
+        <p class="subtitle">เพิ่มไอเทมให้นักสำรวจได้ สิทธิ์จะตรวจสอบซ้ำที่ฐานข้อมูล</p>
+        <form id="admin-item-form" class="admin-panel">
+          <h2>+ เพิ่มของเข้ากระเป๋าให้นักสำรวจ</h2>
+          <div class="admin-form-grid">
+            <label class="visually-hidden" for="admin-target-user">ผู้รับไอเทม</label>
+            <select id="admin-target-user" required></select>
+            <label class="visually-hidden" for="admin-item-name">ชื่อไอเทม</label>
+            <input id="admin-item-name" type="text" maxlength="120" required placeholder="ชื่อไอเทม">
+            <label class="visually-hidden" for="admin-item-qty">จำนวน</label>
+            <input id="admin-item-qty" type="number" min="1" max="9999" value="1" required>
+            <button class="btn admin-submit" type="submit">ส่งเข้ากระเป๋า</button>
+          </div>
+        </form>
+        <div class="table-scroll"><table><thead><tr><th>อีเมล / รหัส</th><th>ชื่อนักสำรวจ</th><th>บทบาท</th><th>สถานะ</th><th>HP / Sanity</th><th>ของในกระเป๋า</th><th>เข้าสู่ระบบล่าสุด</th></tr></thead><tbody id="admin-users-tbody"></tbody></table></div>
+      </section>
+      <section id="handbook" class="section">
+        <p class="subtitle">หนังสือคู่มือโครงการ</p>
+        <h1 class="page-title">EXPLORER HANDBOOK</h1>
+        <button class="btn-outline" id="hb-toggle-btn" type="button">เปิดอ่าน</button>
+        <div id="hb-cover-view" class="handbook-cover"><h2>EXPLORER<br>HANDBOOK</h2><p>ระเบียบและข้อปฏิบัติสำหรับนักสำรวจ</p><strong>SOULCHORIC PROJECT 006</strong></div>
+        <div id="hb-open-view" class="handbook-open" hidden>
+          <article class="handbook-page">
+            <div><span class="hb-page-badge" id="hb-page-num"></span><h2 id="hb-page-title"></h2><div id="hb-page-body"></div></div>
+            <div class="hb-footer"><button class="hb-nav-btn" id="hb-close-btn" type="button">ปิดเล่ม</button><div class="hb-controls"><button class="hb-nav-btn" id="hb-prev-btn" type="button">ก่อนหน้า</button><span id="hb-page-counter" class="mono"></span><button class="hb-nav-btn" id="hb-next-btn" type="button">ถัดไป</button></div></div>
+          </article>
+          <div class="handbook-tabs" id="hb-tabs-container"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
